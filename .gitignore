@@ -1,0 +1,20 @@
+# Local inputs and caches (never commit these by default)
+/src/cache.json
+/src/catalog-data.json
+/src/relic-ids-cache.json
+/src/recognize.exe
+/src/mark.ico
+/Relic Advisor/
+/Relic Advisor.zip
+/Source candidate.zip
+*.pyc
+__pycache__/
+*.pyo
+*.log
+*.tmp
+.env
+.env.*
+/checks/
+/review/
+/fixtures/
+/release-inputs/
