@@ -1,6 +1,6 @@
 # Warframe Relic Advisor
 
-A free, lightweight Windows overlay that automatically reads Void Fissure rewards, shows their estimated Platinum prices and highlights the most valuable option.
+Free, open-source Windows overlay that shows estimated Platinum prices for Warframe Void Fissure rewards and highlights the best pick. No Overwolf.
 
 **[Download for Windows (v0.1.0, ZIP — 11.8 MB)](https://github.com/npviral2844/Warframe-Relic-Advisor/releases/download/v0.1.0/Relic-Advisor-v0.1.0-windows-x64.zip)**
 
