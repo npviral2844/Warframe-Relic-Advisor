@@ -25,7 +25,7 @@ Use **Ctrl + Alt + R** for manual capture. Right-click the tray icon for setting
 - Supported game client sizes: 1920 × 1080, 2560 × 1440 and 3840 × 2160.
 - Current [Microsoft Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist), if not already installed.
 
-Python is bundled. No Overwolf, ShareX or separate Python installation is needed. The executable is unsigned; verify the download checksum and keep Windows security protections enabled.
+Python is bundled. No Overwolf or separate Python installation is needed. The executable is unsigned; verify the download checksum and keep Windows security protections enabled.
 
 ## How it works
 
