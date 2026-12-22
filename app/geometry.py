@@ -17,13 +17,13 @@ def matches(rect,source=None):
     return header.match(data)
 
 def layout(b):
-    # Score centered odd/even grids by the extent and symmetry of lower-line
-    # glyphs, requiring separation at every proposed boundary. Never remove a
+    # Score centered odd/even grids by the extent and symmetry of the glyphs on
+    # BOTH name lines (a wrapped name may leave one short word on the lower one), requiring separation at every proposed boundary. Never remove a
     # missing slot between occupied ones. Reject competing plausible counts.
     ink=[]
     for x in range(1400):
         n=0
-        for i in range((34*1400+x)*4,(63*1400+x)*4,5600):
+        for i in range(x*4,(64*1400+x)*4,5600):
             blue,g,r=b[i],b[i+1],b[i+2]
             if 149<=r<=223 and 129<=g<=198 and 48<=blue<=124 and g-blue>=39:
                 n+=1
@@ -64,7 +64,8 @@ def layout(b):
                     if outer>100: raise ValueError('Possible additional reward')
     return [1280+c for c in centers]
 
-def band(rect,source=None):
+def band_ex(rect,source=None):
+    """(centers, OCR bitmap, signature) from ONE capture: the signature describes exactly the pixels the OCR reads."""
     b=scaled(rect,580,548,1400,64,source)
     centers=layout(b)
     rows=bytearray(4*2560*64)
@@ -73,5 +74,50 @@ def band(rect,source=None):
             start=4*(1400*y+c-580-156)
             target=4*(2560*y+639+323*slot)
             rows[target:target+1248]=b[start:start+1248]
-    return centers,native.bitmap(2560,64,rows)
+    return centers,native.bitmap(2560,64,rows),_signature(b)
 
+def band(rect,source=None):
+    centers,bitmap,_=band_ex(rect,source)
+    return centers,bitmap
+
+CELLS = 4
+CELL_W = 350            # the 1400-px band in four fixed columns; a card's text never spans more than two of them
+MATERIAL = 12           # fewer text pixels than this in a column (either side) is noise, not a reward
+
+
+def _ink(b):
+    """Per-column sets of text-coloured pixels in the 1400x64 reward-name band (the same gold test layout() uses)."""
+    cells = [set() for _ in range(CELLS)]
+    for y in range(64):
+        row = y * 1400
+        for x in range(1400):
+            i = 4 * (row + x)
+            blue, g, r = b[i], b[i + 1], b[i + 2]
+            if 149 <= r <= 223 and 129 <= g <= 198 and 48 <= blue <= 124 and g - blue >= 39:
+                cells[x // CELL_W].add(row + x)
+    return tuple(frozenset(c) for c in cells)
+
+
+def _signature(b):
+    cells = _ink(b)
+    return cells if sum(len(c) for c in cells) >= 45 else None
+
+
+def signature(rect, source=None):
+    """A comparable fingerprint of the reward-name band: the text pixels of each of four fixed columns. Local only: it
+    is compared in memory and never stored or sent. None when the band holds too little text to identify a reward screen."""
+    return _signature(scaled(rect, 580, 548, 1400, 64, source))
+
+
+def similar(a, b, threshold=0.85):
+    """Same reward screen? EVERY column holding material text on either side must match on its own (Jaccard >= threshold),
+    so a changed card cannot hide behind unchanged text elsewhere (the old single global score accepted 50 of 1000 pixels
+    replaced). Anything missing or too sparse is a different screen."""
+    if not a or not b or len(a) != CELLS or len(b) != CELLS:
+        return False
+    for x, y in zip(a, b):
+        if max(len(x), len(y)) < MATERIAL:
+            continue
+        if len(x & y) / len(x | y) < threshold:
+            return False
+    return True

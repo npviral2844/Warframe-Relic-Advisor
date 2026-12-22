@@ -1,50 +1,49 @@
-# Warframe Relic Advisor
+# Relic Advisor 2.1
 
-Free, open-source Windows overlay that shows estimated Platinum prices for Warframe Void Fissure rewards and highlights the best pick. No Overwolf.
+A free Windows companion for cracking Warframe relics. When the reward screen appears it reads the visible cards and shows, on each one, what it is worth - and marks the one to pick.
 
-**[Download for Windows (v0.1.0, ZIP — 11.8 MB)](https://github.com/npviral2844/Warframe-Relic-Advisor/releases/download/v0.1.0/Relic-Advisor-v0.1.0-windows-x64.zip)**
+![Overlay](docs/overlay-preview.jpg)
 
-[All releases](https://github.com/npviral2844/Warframe-Relic-Advisor/releases) · [SHA-256 checksums](https://github.com/npviral2844/Warframe-Relic-Advisor/releases/download/v0.1.0/SHA256SUMS.txt)
+*Layout example with sample values.*
 
-![Relic Advisor reward overlay preview](docs/overlay-preview.jpg)
+## On the reward screen
 
-## Getting started
+- **Platinum and ducats** on every card.
+- **BEST** frame and label on the recommended reward. You choose the rule: platinum, ducats or collection first. When two prices are within 1p, the one worth more ducats wins (BEST PICK).
+- **VAULTED** tag under the game's Owned/Crafted label.
+- **NEW** for parts you do not own, for gear you have not marked mastered (once you record your inventory).
+- A **?** only when a reward has no value yet, so the pick could be wrong.
+- Optional: set price and two-day sold volume (off by default).
 
-1. Read the [runtime terms](RUNTIME-TERMS.md), then download and extract the entire ZIP.
-2. Run `Relic Advisor.exe` and wait for **Ready** in the system tray. Internet access is needed for the initial price fetch.
-3. Play Warframe in borderless fullscreen using the English gold UI theme and normal UI scale.
-4. Open a Void Fissure reward screen. Prices appear automatically. Choose your reward yourself.
+## Quick start
 
-**Gold** = highest estimated Platinum value among detected rewards. **–** = Forma. **?** = unknown price. Ties are highlighted together; incomplete recognition or pricing can prevent a recommendation.
+1. Get `Relic Advisor.zip` (a release, or build it yourself - see [BUILD.md](BUILD.md)) and read [RUNTIME-TERMS.md](RUNTIME-TERMS.md).
+2. Extract it into its own folder and start `Relic Advisor.exe`. Python is bundled.
+3. Play. The diamond icon in the tray opens Settings, Last result, Capture, Pause and Exit. `Ctrl + Alt + R` captures manually.
 
-Use **Ctrl + Alt + R** for manual capture. Right-click the tray icon for settings, last result, pause or exit.
+## Requirements and limits
 
-## Requirements
+- Windows x64, .NET Framework 4.8, English Windows OCR, Microsoft Visual C++ v14 x64 runtime.
+- English game client, gold UI theme, normal UI scale, borderless or windowed mode.
+- Live-tested at 2560x1440 with four players. 1920x1080 and 3840x2160 are supported by design but not verified in game.
+- Owned counts and mastery are what you enter; there is no inventory scanning, market listing or log reading.
 
-- Windows x64, .NET Framework 4.8 and English Windows OCR.
-- Supported game client sizes: 1920 × 1080, 2560 × 1440 and 3840 × 2160.
-- Current [Microsoft Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist), if not already installed.
+## Where the numbers come from
 
-Python is bundled. No Overwolf or separate Python installation is needed. The executable is unsigned; verify the download checksum and keep Windows security protections enabled.
+Platinum is based on completed trades, not on current listings. A live warframe.market quote covers the last 48 hours (7 or 30 days when trading is thin); the WFInfo community table is the bulk fallback and is re-checked hourly. `~` marks a price more than a day old. Vaulted flags, set prices and sold volume come from WFInfo's public data.
 
-## How it works
+## Safety and privacy
 
-The app reads visible screen pixels using Windows OCR and matches reward names with public community pricing data from [WFInfo](https://github.com/WFCD/WFinfo). A passive, click-through overlay displays the results. Official drop tables and active Prime Resurgence offers provide availability details in **Last result**.
+The app reads screen pixels and the foreground window's title and position, registers one ordinary shortcut and draws click-through labels. It does not read or modify game memory, files or logs, inject code, send input or access your account. No telemetry; requests contain item names only. Data is stored in `%LOCALAPPDATA%\Relic Advisor`.
 
-Prices refresh when needed after six hours; data older than 24 hours is withheld. If refresh fails, retry after five minutes or relaunch. Prices are estimates, not guaranteed sales, and unknown availability does not mean vaulted.
+Not affiliated with or endorsed by Digital Extremes. Use of third-party software is at your own risk - see [Warframe's guidance](https://forums.warframe.com/topic/1383123-third-party-software-usage/).
 
-Live gameplay testing covered 1440p borderless mode. Other supported sizes and squad layouts were tested offline. Exclusive fullscreen, unsupported themes, UI scaling and obscured labels may cause misses. Always check every visible reward. There is no inventory tracking.
+## Development
 
-## Privacy and fair play
+With CPython 3.13 and `LOCALAPPDATA` pointed at a scratch folder:
 
-No game memory, game files or logs are accessed. No injection, automated clicks, account access, telemetry or screenshot uploads. Settings, cached data and temporary OCR files stay under `%LOCALAPPDATA%/Relic Advisor`.
+    py -3.13 -I -B -m unittest discover -s tests
 
-This is an independent fan project, not endorsed by Digital Extremes. External software use is at your own risk; see the [official third-party software guidance](https://forums.warframe.com/topic/1383123-third-party-software-usage/).
+## Credits
 
-## About the project
-
-Built by a Warframe player for the community, with one goal: make choosing relic rewards easier. Development was AI-assisted: ChatGPT led design and verification, Codex contributed implementation and review, and Desktop Commander enabled local Windows builds and tests.
-
-Inspired by WFInfo and built using Python, C#/.NET, native Windows OCR and public community data. Free, noncommercial and open source.
-
-The original code is [MIT-licensed](LICENSE). Third-party software, runtime conditions and game imagery have separate terms; see [NOTICES](NOTICES.md), [RUNTIME-TERMS](RUNTIME-TERMS.md) and [BUILD](BUILD.md). Warframe belongs to Digital Extremes. The preview is a noncommercial demonstration using in-game imagery.
+MIT licensed (LICENSE). Third-party terms in [NOTICES.md](NOTICES.md). [WFInfo](https://github.com/WFCD/WFinfo) is the inspiration and provides the public price feed; none of its code is included. Warframe and its content belong to Digital Extremes.
