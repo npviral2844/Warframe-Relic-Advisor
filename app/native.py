@@ -1,8 +1,7 @@
-"""Win32 one-shot capture, passive labels and a system-registered shortcut."""
+"""Win32 screen reading and the passive, click-through overlay: a price badge per card and a frame on the best."""
 import ctypes as C
 from ctypes import wintypes as T
 import struct
-from threading import Thread
 from settings import DEFAULTS
 
 u, g = C.windll.user32, C.windll.gdi32
@@ -34,7 +33,6 @@ def check(ok):
         raise OSError('Windows display operation failed')
     return ok
 
-u.GetWindowLongW.argtypes=[H,C.c_int]
 u.GetWindowTextW.argtypes=[H,T.LPWSTR,C.c_int]
 u.GetWindowTextW.restype=C.c_int
 
@@ -82,52 +80,26 @@ def pixels(x,y,sw,sh,w,h,source=None):
         if bmp: g.DeleteObject(bmp)
         if not source: u.ReleaseDC(None,screen)
 
-TAG_W,TAG_H,TAG_Y=210,26,308  # band through the game's Owned/Crafted tag, 1440p units from the card's left edge
-
-def tag_right(data,w=TAG_W,h=TAG_H):
-    """Right edge of the gold tag text in a BGRA band, or None when the card has no tag."""
-    # The tag sits on a flat dark plate. Card art can be gold too, so stop where the plate ends.
-    plate=data[(w+8)*4:(w+8)*4+3]
-    off=[any(abs(data[(w+x)*4+i]-plate[i])>8 for i in range(3)) for x in range(w)]
-    end=next((x for x in range(40,w-7) if all(off[x:x+8])),w)
-    first=last=None
-    for x in range(6,end):
-        ink=0
-        for i in range(x*4,w*h*4,w*4):
-            blue,green,red=data[i],data[i+1],data[i+2]
-            if red>130 and green>115 and red-blue>35 and green-blue>20: ink+=1
-        if ink<2: continue
-        if first is None:
-            if x>34: return None   # the tag's icon always starts near the left edge
-            first=x
-        elif x-last>28: break      # a wide gap ends the tag; anything further is item art
-        last=x
-    return last if first is not None and 70<=last<w-2 else None
-
 def bitmap(w,h,data):
     return struct.pack('<2sIHHIIiiHHIIiiII',b'BM',54+len(data),0,0,54,40,w,-h,1,32,0,len(data),0,0,0,0)+data
 
 def color(rgb):
     return int.from_bytes(bytes.fromhex(rgb),'little')
 
-# Transparent key is never used for visible drawing.
-KEY=color('ff00ff')
-GOLD='ffcf77'
-NEUTRAL='536379'
-CARD_W,CARD_H,CARD_Y=316,320,296
+KEY=color('ff00ff')            # transparent key, never used for visible drawing
+CARD_W,CARD_H,CARD_Y=316,320,296            # 1440p units
 BADGE_W,BADGE_H,BADGE_Y=108,46,302
 g.GetTextExtentPoint32W.argtypes=[H,T.LPCWSTR,C.c_int,H]
 g.CreateFontW.argtypes=[C.c_int]*13+[T.LPCWSTR]
 g.Polygon.argtypes=[H,H,C.c_int]
 g.GetStockObject.argtypes=[C.c_int]
 g.GetStockObject.restype=H
-u.GetWindowRect.argtypes=[H,H]
-u.GetLayeredWindowAttributes.argtypes=[H,H,H,H]
 
 class Markers:
     def __init__(self):
         self.windows=[]
         self.options=dict(DEFAULTS)
+        self.rect=None
 
     def clear(self):
         for hwnd,bmp in self.windows:
@@ -149,7 +121,7 @@ class Markers:
             g.SelectObject(dc,prev)
             prev=None
             u.SendMessageW(hwnd,0x172,0,bmp)
-            check(u.SetLayeredWindowAttributes(hwnd,KEY,round(255*self.options['opacity']/100),3))
+            check(u.SetLayeredWindowAttributes(hwnd,KEY,255,3))
             check(u.SetWindowPos(hwnd,H(-1),0,0,0,0,0x53))
             self.windows.append((hwnd,bmp))
         except BaseException:
@@ -203,30 +175,11 @@ class Markers:
             g.SelectObject(dc,old)
             g.DeleteObject(brush)
 
-    def _coin(self,dc,x,y,w,h,shade):
-        # Original octagonal ducat coin (not a copied Warframe asset).
-        self._poly(dc,x,y,w,h,[(6,0),(14,0),(20,6),(20,18),(14,24),(6,24),(0,18),(0,6)],shade)
-        self._poly(dc,x,y,w,h,[(7,4),(13,4),(16,8),(16,16),(13,20),(7,20),(4,16),(4,8)],'3a2a12')
-        self._poly(dc,x,y,w,h,[(9,8),(11,8),(11,16),(9,16)],shade)
-
     @staticmethod
     def _mix(a,b,t):
         # a,b are 'rrggbb'; returns a*(1-t)+b*t
         ca,cb=bytes.fromhex(a),bytes.fromhex(b)
         return bytes(round(x*(1-t)+y*t) for x,y in zip(ca,cb)).hex()
-
-    def _chip(self,dc,x,y,w,h,text,edge,strong,icon,scale,k):
-        back=self._mix('0d121a',edge,0.22 if strong else 0.08)
-        self._box(dc,x,y,w,h,edge if strong else self._mix(edge,'536379',0.55),back,max(1,round(scale*(2 if strong else 1))))
-        shade='f6f8fc' if strong else self._mix('f2f6ff',edge,0.15)
-        iw,ih=round(20*scale*k),round(26*scale*k)
-        ix=x+w-round(7*scale*k)-iw
-        iy=y+(h-ih)//2
-        if text in ('—','?'):
-            self._text(dc,text,x,y,w,h,scale*k,shade,32)
-            return
-        self._text(dc,text,x+round(2*scale*k),y,ix-x-round(4*scale*k),h,scale*k,edge if strong else shade,32)
-        (self._crystal if icon=='plat' else self._coin)(dc,ix,iy,iw,ih,*(() if icon=='plat' else (edge,)))
 
     def _crystal(self,dc,x,y,w,h):
         # Original faceted crystal, not a copied Warframe asset.
@@ -235,163 +188,48 @@ class Markers:
                           ([(1,6),(10,0),(7,8),(10,11)],'f3f8fc')):
             self._poly(dc,x,y,w,h,pts,shade)
 
-    def frame(self,center,col,confirmed):
+    def _badge(self,dc,w,h,text,strong,scale):
+        edge=self.options['color_price']
+        back=self._mix('0d121a',edge,0.22 if strong else 0.08)
+        self._box(dc,0,0,w,h,edge if strong else self._mix(edge,'536379',0.55),back,max(1,round(scale*(2 if strong else 1))))
+        shade='f6f8fc' if strong else self._mix('f2f6ff',edge,0.15)
+        if text in ('\u2014','n/a'):                    # not tradeable / no price: no crystal
+            self._text(dc,text,0,0,w,h,scale,shade,32)
+            return
+        iw,ih=round(20*scale),round(26*scale)
+        ix=w-round(7*scale)-iw
+        self._text(dc,text,round(2*scale),0,ix-round(4*scale),h,scale,edge if strong else shade,32)
+        self._crystal(dc,ix,(h-ih)//2,iw,ih)
+
+    def badge(self,center,text,strong):
         ox,oy,cw,ch=self.rect
         scale=ch/1440
-        sc=lambda v:round(v*scale)
-        o=self.options
-        x=ox+sc(center-CARD_W/2)+sc(o['overlay_dx'])
-        y=oy+sc(CARD_Y)+sc(o['overlay_dy'])
-        edge=col   # the label, not a faded frame, says when a pick is uncertain
-        t=max(2,sc(6 if confirmed else 4))
+        w,h=round(BADGE_W*scale),round(BADGE_H*scale)
+        x=ox+round((center+CARD_W/2-5)*scale)-w
+        y=oy+round(BADGE_Y*scale)
+        def paint(dc,w,h):
+            self._fill(dc,(0,0,w,h),'ff00ff')
+            self._badge(dc,w,h,text,strong,scale)
+        self._render(x,y,w,h,paint)
+
+    def frame(self,center):
+        ox,oy,cw,ch=self.rect
+        sc=lambda v:round(v*ch/1440)
+        t=max(2,sc(6))
         def paint(dc,w,h):
             self._fill(dc,(0,0,w,h),'ff00ff')
             for rect in ((0,0,w,t),(0,h-t,w,h),(0,t,t,h-t),(w-t,t,w,h-t)):
-                self._fill(dc,rect,edge)
-        self._render(x,y,sc(CARD_W),sc(CARD_H),paint)
+                self._fill(dc,rect,self.options['color_frame'])
+        self._render(ox+sc(center-CARD_W/2),oy+sc(CARD_Y),sc(CARD_W),sc(CARD_H),paint)
 
-    def stack(self,center,rows):
-        """rows: [(icon, text, strong, colorhex)] drawn top-down at the right edge of the card."""
-        ox,oy,cw,ch=self.rect
-        scale=ch/1440
-        o=self.options
-        k=o['overlay_scale']/100
-        bw,bh,gap=round(BADGE_W*scale*k),round(BADGE_H*scale*k),round(6*scale*k)
-        w,h=bw,len(rows)*bh+(len(rows)-1)*gap
-        x=ox+round((center+CARD_W/2-5)*scale)-bw+round(o['overlay_dx']*scale)
-        y=oy+round(BADGE_Y*scale)+round(o['overlay_dy']*scale)
-        def paint(dc,w,h):
-            self._fill(dc,(0,0,w,h),'ff00ff')
-            for i,(icon,text,strong,shade) in enumerate(rows):
-                self._chip(dc,0,i*(bh+gap),bw,bh,text,shade,strong,icon,scale,k)
-        self._render(x,y,w,h,paint)
-
-    def tag_center(self,center):
-        """Offset from the card's left edge to the middle of the game's tag, or None."""
-        ox,oy,cw,ch=self.rect
-        sc=lambda v:round(v*ch/1440)
-        try:
-            right=tag_right(pixels(ox+sc(center-CARD_W/2),oy+sc(TAG_Y),sc(TAG_W),sc(TAG_H),TAG_W,TAG_H))
-        except Exception:
-            return None   # placement only; fall back to the left edge
-        return None if right is None else (right+10)/2
-
-    def collect(self,center,strong,shade,text='NEW',row=1,width=0.78,under=None):
-        ox,oy,cw,ch=self.rect
-        scale=ch/1440
-        o=self.options
-        k=o['overlay_scale']/100
-        bw,bh=round(BADGE_W*width*scale*k),round(BADGE_H*0.8*scale*k)
-        x=ox+round((center-CARD_W/2+5)*scale)+round(o['overlay_dx']*scale)
-        if under is not None: x=ox+round((center-CARD_W/2+under)*scale)-bw//2+round(o['overlay_dx']*scale)
-        y=oy+round(BADGE_Y*scale)+round(o['overlay_dy']*scale)+row*(bh+round(8*scale))   # below the game's own Owned/Crafted tag
-        def paint(dc,w,h):
-            self._fill(dc,(0,0,w,h),'ff00ff')
-            back=self._mix('0d121a',shade,0.30 if strong else 0.10)
-            self._box(dc,0,0,bw,bh,shade if strong else self._mix(shade,'536379',0.5),back,max(1,round(scale*(2 if strong else 1))))
-            self._text(dc,text,0,0,bw,bh,scale*k,'f6f8fc' if strong else shade,19)
-        self._render(x,y,bw,bh,paint)
-
-    def strip(self,center,text):
-        """One quiet line inside the card, above the item name (names start at y 548)."""
-        ox,oy,cw,ch=self.rect
-        scale=ch/1440
-        o=self.options
-        k=o['overlay_scale']/100
-        w,h=round(min(290*k,CARD_W-8)*scale),round(30*scale*k)
-        x=ox+round(center*scale)-w//2+round(o['overlay_dx']*scale)
-        y=min(oy+round(540*scale)-h+round(o['overlay_dy']*scale),oy+round(546*scale)-h)
-        def paint(dc,w,h):
-            self._fill(dc,(0,0,w,h),'ff00ff')
-            self._box(dc,0,0,w,h,'536379','101721',max(1,round(scale)))
-            self._text(dc,text,0,0,w,h,scale*k,'f2f6ff',18)
-        self._render(x,y,w,h,paint)
-
-    def best(self,center,text,shade):
-        """Small tab sitting on top of the recommended card, clear of the art, names and game tags."""
-        ox,oy,cw,ch=self.rect
-        scale=ch/1440
-        o=self.options
-        k=o['overlay_scale']/100
-        w,h=round(min(170*k,CARD_W-16)*scale),round(32*scale*k)
-        x=ox+round(center*scale)-w//2+round(o['overlay_dx']*scale)
-        y=oy+round(CARD_Y*scale)-h+round(o['overlay_dy']*scale)
-        def paint(dc,w,h):
-            self._fill(dc,(0,0,w,h),'ff00ff')
-            self._box(dc,0,0,w,h,shade,self._mix('0d121a',shade,0.35),max(1,round(scale*2)))
-            self._text(dc,text,0,0,w,h,scale*k,'ffffff',22)
-        self._render(x,y,w,h,paint)
-
-    def warn(self,message):
-        ox,oy,cw,ch=self.rect
-        scale=ch/1440
-        w,h=round(640*scale),round(42*scale)
-        x=ox+(cw-w)//2
-        y=oy+round(1250*scale)  # below the reward screen content; higher up it hid the countdown
-        def paint(dc,w,h):
-            self._fill(dc,(0,0,w,h),'ff00ff')
-            self._box(dc,0,0,w,h,NEUTRAL,'101721',max(1,round(scale)))
-            self._text(dc,message,0,0,w,h,scale,'f2f6ff',18)
-        self._render(x,y,w,h,paint)
-
-    def show(self,result,warning=''):
+    def show(self,cards,best,centers):
+        """cards from pick.price_cards, best = slots to frame, centers = card centres in 1440p units."""
         self.clear()
-        if warning:
-            self.warn(warning)
-            return
-        o=self.options
-        head=result['headline']
-        hs=set(head['slots'])
-        plat_best=set(result['best_plat']['slots'])
-        duc_best=set(result['best_ducats']['slots'])
-        coll=set(result['collection']['slots'])
-        # Only missing data marks a pick as doubtful; close calls and thin trading stay quiet (details are in the app).
-        need={'plat':'plat','ducats':'ducats'}.get(head['kind'])
-        sure=head['confirmed'] or bool(need) and all(x['special'] or x[need] is not None for x in result['cards'])
-        col={'plat':o['color_plat'],'ducats':o['color_ducat'],'collection':o['color_collect']}
-        for card in result['cards']:
-            slot=card['slot']
-            if o['style']=='Best only' and hs and slot not in hs: continue
-            c=self.centers[slot-1]
-            if slot in hs and o['show_best']: self.frame(c,col.get(head['kind'],o['color_plat']),sure)
-            if card['special']: txt='—'
-            elif card['plat'] is None: txt='?'
-            else: txt=('~' if card['fresh']=='stale' else '')+f"{card['plat']:g}"
-            rows=[('plat',txt,slot in plat_best and not card['special'],o['color_plat'])]
-            if o['show_ducats'] and card['ducats'] is not None and not card['special']:
-                rows.append(('ducat',str(card['ducats']),slot in duc_best,o['color_ducat']))
-            self.stack(c,rows)
-            new=bool(o['show_collection'] and card['needed'])
-            vault=bool(o.get('show_vaulted') and (card.get('vaulted') or card.get('likely_vaulted')))
-            under=self.tag_center(c) if new or vault else None
-            if new: self.collect(c,slot in coll,o['color_collect'],under=under)
-            if vault:
-                self.collect(c,False,'b9a7ff','VAULTED' if card.get('vaulted') else 'VAULT?',row=2 if new else 1,width=1.05,under=under)
-            parts=[]
-            old='~' if card.get('extras_stale') else ''
-            if o.get('show_set') and card.get('set_plat') is not None: parts.append('set %s%gp'%(old,card['set_plat']))
-            if o.get('show_volume') and card.get('sold') is not None: parts.append('%d sold/2d'%card['sold'])
-            if parts: self.strip(c,'   '.join(parts))
-            if slot in hs and o['show_best']:
-                kind=head['kind']
-                label='BEST PICK' if head.get('tie') else {'plat':'BEST PLAT','ducats':'BEST DUCATS'}.get(kind,'BEST PICK')
-                self.best(c,label if sure else label+' ?',col.get(kind,o['color_plat']))
-        if hs and not sure:
-            self.warn(('Not confirmed: ' + head.get('caution', 'a reward could not be fully valued'))[:78])
-
-
-def shortcut(root,trigger,ready,key=(0x4003,ord("R"))):
-    def listen():
-        # Thread message queue blocks until a registered hotkey arrives.
-        if not u.RegisterHotKey(None,1,*key):
-            root.after(0,ready,False)
-            return
-        try:
-            root.after(0,ready,True)
-            msg=T.MSG()
-            while u.GetMessageW(C.byref(msg),None,0,0)>0:
-                if msg.message==0x312 and msg.wParam==1:
-                    root.after(0,trigger)
-        finally:
-            u.UnregisterHotKey(None,1)
-    Thread(target=listen,daemon=True).start()
+        for card in cards:
+            center=centers[card['slot']-1]
+            top=card['slot'] in best
+            if top: self.frame(center)
+            if card['special']: text='\u2014'
+            elif card['plat'] is None: text='n/a'
+            else: text=('~' if card['stale'] else '')+f"{card['plat']:g}"
+            self.badge(center,text,top)

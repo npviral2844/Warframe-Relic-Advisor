@@ -19,8 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 TOOLCHAIN = ROOT / "build" / "toolchain.json"
 FIXED_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
-APP_FILES = ("advisor.py catalog.py detector.py geometry.py intel.py native.py odds.py paths.py providers.py refresh.py relic.py "
-             "settings.py store.py ui.py header.json recognize.exe").split()
+APP_FILES = ("advisor.py catalog.py detector.py geometry.py native.py odds.py paths.py pick.py providers.py refresh.py relic.py "
+             "settings.py window.py header.json recognize.exe").split()
 PROJECT_DOCS = ("NOTICES.md", "LICENSE", "BUILD.md", "RUNTIME-TERMS.md", "README.md", "CHANGELOG.md")
 RUNTIME_TOP = "python.exe python313.dll python3.dll LICENSE.txt".split()
 RUNTIME_PYD = "_bz2 _ctypes _decimal _hashlib _lzma _queue _socket _ssl _tkinter select unicodedata pyexpat _uuid".split()
@@ -259,7 +259,7 @@ def build(out_root):
     return manifest
 
 
-SOURCE_TOP = ("app", "src", "tests", "licenses", "legacy-v0.1.0", "build/toolchain.json")
+SOURCE_TOP = ("app", "src", "tests", "licenses", "build/toolchain.json")
 SOURCE_FILES = ("build.py", "NOTICES.md", "LICENSE", "BUILD.md", "RUNTIME-TERMS.md", "README.md", "CHANGELOG.md")
 
 

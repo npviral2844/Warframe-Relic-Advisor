@@ -99,7 +99,7 @@ class PythonSources(unittest.TestCase):
             code = code_only(source(p))
             for banned in ("os.system", "os.popen", "os.spawn", "os.exec", "Popen(", "eval(", "exec(", "__import__", "os.kill", "taskkill", "powershell", "cmd.exe"):
                 self.assertNotIn(banned, code, "%s: %s" % (p.name, banned))
-        self.assertEqual(code_only(source(APP / "relic.py")).count("os.startfile"), 1)                  # opens OUR data folder in Explorer
+        self.assertEqual(code_only(source(APP / "relic.py")).count("os.startfile"), 0)                  # the lite app opens nothing
 
     def test_no_path_in_the_shipped_python_names_a_game_or_launcher_folder(self):
         for p in sorted(APP.glob("*.py")):
@@ -163,6 +163,7 @@ class NativeSources(unittest.TestCase):
     def test_compiled_executables_contain_no_forbidden_api_names(self):
         names = [w for w in FORBIDDEN if w.isidentifier() or w.rstrip("(").isidentifier()]
         for exe in (APP / "recognize.exe", ROOT / "Relic Advisor.exe"):
+            if not exe.exists(): continue          # the launcher exists only in a built package
             data = exe.read_bytes()
             for w in names:
                 w = w.rstrip("(")
@@ -170,7 +171,7 @@ class NativeSources(unittest.TestCase):
                 self.assertNotIn(w.encode("ascii"), data, "%s contains %s" % (exe.name, w))
                 self.assertNotIn(w.encode("utf-16-le"), data, "%s contains %s (UTF-16)" % (exe.name, w))
         # the only native import the launcher declares is DestroyIcon from user32 (managed metadata carries P/Invoke names as text)
-        self.assertIn(b"DestroyIcon", (ROOT / "Relic Advisor.exe").read_bytes())
+        if (ROOT / "Relic Advisor.exe").exists(): self.assertIn(b"DestroyIcon", (ROOT / "Relic Advisor.exe").read_bytes())
         self.assertNotIn(b"DestroyIcon", (APP / "recognize.exe").read_bytes())
 
     def test_native_sources_match_their_recorded_hashes(self):

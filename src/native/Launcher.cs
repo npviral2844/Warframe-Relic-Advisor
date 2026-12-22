@@ -10,7 +10,6 @@ class Tray : ApplicationContext {
     readonly NotifyIcon icon = new NotifyIcon();
     readonly Process worker = new Process();
     readonly Control dispatcher = new Control();
-    readonly ToolStripMenuItem pause;
     bool stopping;
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
     static Icon Diamond() {
@@ -36,23 +35,18 @@ class Tray : ApplicationContext {
         si.EnvironmentVariables["TCL_LIBRARY"]=Path.Combine(runtime,"tcl","tcl8.6");
         si.EnvironmentVariables["TK_LIBRARY"]=Path.Combine(runtime,"tcl","tk8.6");
         var menu=new ContextMenuStrip();
-        menu.Items.Add("Last result",null,(s,e)=>Send("last"));
-        menu.Items.Add("Capture in 2 seconds",null,(s,e)=>Send("capture"));
-        pause=new ToolStripMenuItem("Pause automatic detection",null,(s,e)=>Send("toggle"));
-        menu.Items.Add(pause);
         menu.Items.Add("Settings",null,(s,e)=>Send("settings"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit",null,(s,e)=>Quit());
         icon.ContextMenuStrip=menu;
         icon.Icon=Diamond();icon.Text="Relic Advisor · Starting";
-        icon.DoubleClick+=(s,e)=>Send("last");
+        icon.DoubleClick+=(s,e)=>Send("settings");
         var handle=dispatcher.Handle;
         worker.OutputDataReceived+=(s,e)=>{
             var msg=e.Data;
             if(msg==null || stopping)return;
             dispatcher.BeginInvoke((Action)(()=>{
                 if(stopping)return;
-                pause.Text=msg.StartsWith("ON")?"Pause automatic detection":"Resume automatic detection";
                 string tip="Relic Advisor · "+msg;
                 icon.Text=tip.Substring(0,Math.Min(63,tip.Length));
             }));
@@ -83,7 +77,7 @@ class Tray : ApplicationContext {
     [STAThread] static void Main(){
         bool first;
         using(var m=new Mutex(true,@"Local\RelicAdvisorDesktopRC",out first)){
-            if(!first)return;
+            if(!first){MessageBox.Show("Relic Advisor is already running (see the tray icon). Exit it first to start this one.","Relic Advisor");return;}
             Application.EnableVisualStyles();
             try{Application.Run(new Tray(AppDomain.CurrentDomain.BaseDirectory));}
             catch(Exception e){MessageBox.Show(e.Message,"Relic Advisor");}
