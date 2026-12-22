@@ -2,6 +2,14 @@
 
 A free Windows companion for cracking Warframe relics. When the reward screen appears it reads the visible cards and shows, on each one, what it is worth - and marks the one to pick.
 
+## [⬇ Download for Windows](https://github.com/npviral2844/Warframe-Relic-Advisor/releases/latest/download/Relic.Advisor.zip)
+
+1. **Download** `Relic.Advisor.zip` with the link above.
+2. **Extract** the whole zip into its own folder.
+3. **Run** `Relic Advisor.exe`, then look for the diamond icon in the tray.
+
+Windows may warn about an unknown app. If you got the zip from this page, choose **More info → Run anyway**.
+
 ![Overlay](docs/overlay-preview.jpg)
 
 
