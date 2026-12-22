@@ -4,7 +4,7 @@ A free Windows companion for cracking Warframe relics. When the reward screen ap
 
 ![Overlay](docs/overlay-preview.jpg)
 
-*Layout example with sample values.*
+*From a real relic run. Retouched to remove the label used by an older build.*
 
 ## On the reward screen
 

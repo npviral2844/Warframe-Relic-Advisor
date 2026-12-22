@@ -307,19 +307,19 @@ class Markers:
             self._text(dc,text,0,0,w,h,scale*k,'f2f6ff',18)
         self._render(x,y,w,h,paint)
 
-    def best(self,center,text,shade,raised):
-        """Label on the recommended card, above the item name."""
+    def best(self,center,text,shade):
+        """Small tab sitting on top of the recommended card, clear of the art, names and game tags."""
         ox,oy,cw,ch=self.rect
         scale=ch/1440
         o=self.options
         k=o['overlay_scale']/100
-        w,h=round(min(190*k,CARD_W-16)*scale),round(38*scale*k)
+        w,h=round(min(170*k,CARD_W-16)*scale),round(32*scale*k)
         x=ox+round(center*scale)-w//2+round(o['overlay_dx']*scale)
-        y=min(oy+round((506 if raised else 540)*scale)-h+round(o['overlay_dy']*scale),oy+round(546*scale)-h)   # stay above the item names
+        y=oy+round(CARD_Y*scale)-h+round(o['overlay_dy']*scale)
         def paint(dc,w,h):
             self._fill(dc,(0,0,w,h),'ff00ff')
             self._box(dc,0,0,w,h,shade,self._mix('0d121a',shade,0.35),max(1,round(scale*2)))
-            self._text(dc,text,0,0,w,h,scale*k,'ffffff',24)
+            self._text(dc,text,0,0,w,h,scale*k,'ffffff',22)
         self._render(x,y,w,h,paint)
 
     def warn(self,message):
@@ -375,7 +375,7 @@ class Markers:
             if slot in hs and o['show_best']:
                 kind=head['kind']
                 label='BEST PICK' if head.get('tie') else {'plat':'BEST PLAT','ducats':'BEST DUCATS'}.get(kind,'BEST PICK')
-                self.best(c,label if sure else label+' ?',col.get(kind,o['color_plat']),bool(parts))
+                self.best(c,label if sure else label+' ?',col.get(kind,o['color_plat']))
         if hs and not sure:
             self.warn(('Not confirmed: ' + head.get('caution', 'a reward could not be fully valued'))[:78])
 

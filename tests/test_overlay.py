@@ -75,7 +75,7 @@ class Recorder(native.Markers):
     def collect(self, *a, **k): pass
     def strip(self, *a): pass
     def tag_center(self, center): return None
-    def best(self, center, text, shade, raised): self.labels.append(text)
+    def best(self, center, text, shade): self.labels.append(text)
     def warn(self, message): self.warned.append(message)
 
 
